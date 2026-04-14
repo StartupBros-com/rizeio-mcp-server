@@ -253,6 +253,151 @@ server.tool(
 );
 
 server.tool(
+  'get_apps_and_websites',
+  {
+    startDate: z.string().describe('Start date (YYYY-MM-DD)'),
+    endDate: z.string().describe('End date (YYYY-MM-DD)'),
+    groupBy: z.enum(['app', 'source', 'none']).default('none').describe('Group results by app name, source (chrome/windows), or no grouping'),
+    limit: z.number().min(1).max(500).default(50).describe('Maximum number of results to return')
+  },
+  async ({ startDate, endDate, groupBy, limit }: { startDate: string; endDate: string; groupBy: 'app' | 'source' | 'none'; limit: number }): Promise<any> => {
+    try {
+      const dateRange = validateInput(DateRangeSchema, { startDate, endDate });
+      const startTime = `${dateRange.startDate}T00:00:00Z`;
+      const endTime = `${dateRange.endDate}T23:59:59Z`;
+
+      const apps = await rizeApi.getAppsAndWebsites(startTime, endTime);
+
+      // Sort by time spent descending
+      const sorted = apps.sort((a, b) => b.timeSpent - a.timeSpent);
+
+      let formatted = `📱 Apps & Websites Usage (${dateRange.startDate} to ${dateRange.endDate})\n`;
+      formatted += `Total entries: ${apps.length}\n\n`;
+
+      if (groupBy === 'source') {
+        // Group by source (chrome, brave, windows, etc.)
+        const bySource = new Map<string, { totalTime: number; items: typeof apps }>();
+        sorted.forEach(app => {
+          const source = app.source || 'unknown';
+          if (!bySource.has(source)) {
+            bySource.set(source, { totalTime: 0, items: [] });
+          }
+          const group = bySource.get(source)!;
+          group.totalTime += app.timeSpent;
+          group.items.push(app);
+        });
+
+        bySource.forEach((group, source) => {
+          const hours = (group.totalTime / 3600).toFixed(1);
+          formatted += `\n📂 ${source.toUpperCase()} (${hours}h total)\n`;
+          group.items.slice(0, 10).forEach(app => {
+            const mins = Math.floor(app.timeSpent / 60);
+            const name = app.appName || app.title || app.urlHost || 'Unknown';
+            formatted += `  • ${name}: ${mins}min\n`;
+          });
+          if (group.items.length > 10) {
+            formatted += `  ... and ${group.items.length - 10} more\n`;
+          }
+        });
+      } else if (groupBy === 'app') {
+        // Group by app name (aggregate same apps)
+        const byApp = new Map<string, number>();
+        sorted.forEach(app => {
+          const name = app.appName || app.title || app.urlHost || 'Unknown';
+          byApp.set(name, (byApp.get(name) || 0) + app.timeSpent);
+        });
+
+        const sortedApps = Array.from(byApp.entries()).sort((a, b) => b[1] - a[1]).slice(0, limit);
+        sortedApps.forEach(([name, time]) => {
+          const hours = (time / 3600).toFixed(1);
+          const mins = Math.floor(time / 60);
+          formatted += `• ${name}: ${mins >= 60 ? hours + 'h' : mins + 'min'}\n`;
+        });
+      } else {
+        // No grouping - raw list
+        sorted.slice(0, limit).forEach(app => {
+          const mins = Math.floor(app.timeSpent / 60);
+          const name = app.appName || app.title || app.urlHost || 'Unknown';
+          const source = app.source || 'unknown';
+          formatted += `• ${name}: ${mins}min (${source})\n`;
+        });
+        if (sorted.length > limit) {
+          formatted += `\n... and ${sorted.length - limit} more entries`;
+        }
+      }
+
+      // Add summary stats
+      const totalTime = apps.reduce((sum, app) => sum + app.timeSpent, 0);
+      const browserTime = apps.filter(a => ['chrome', 'brave', 'firefox', 'edge', 'safari'].includes(a.source)).reduce((sum, a) => sum + a.timeSpent, 0);
+      const appTime = apps.filter(a => a.source === 'windows' || a.source === 'macos').reduce((sum, a) => sum + a.timeSpent, 0);
+
+      formatted += `\n\n📊 Summary:\n`;
+      formatted += `Total tracked: ${(totalTime / 3600).toFixed(1)}h\n`;
+      formatted += `Browser time: ${(browserTime / 3600).toFixed(1)}h (${totalTime > 0 ? Math.round(browserTime / totalTime * 100) : 0}%)\n`;
+      formatted += `Desktop apps: ${(appTime / 3600).toFixed(1)}h (${totalTime > 0 ? Math.round(appTime / totalTime * 100) : 0}%)\n`;
+
+      return {
+        content: [{
+          type: 'text',
+          text: formatted
+        }]
+      };
+    } catch (error) {
+      logger.error('Failed to get apps and websites', { error: (error as Error).message, startDate, endDate });
+      throw error;
+    }
+  }
+);
+
+server.tool(
+  'get_category_breakdown',
+  {
+    startDate: z.string().describe('Start date (YYYY-MM-DD)'),
+    endDate: z.string().describe('End date (YYYY-MM-DD)')
+  },
+  async ({ startDate, endDate }: { startDate: string; endDate: string }): Promise<any> => {
+    try {
+      const dateRange = validateInput(DateRangeSchema, { startDate, endDate });
+      const startTime = `${dateRange.startDate}T00:00:00Z`;
+      const endTime = `${dateRange.endDate}T23:59:59Z`;
+
+      const categories = await rizeApi.getCategoryBreakdown(startTime, endTime);
+
+      // Sort by time spent descending
+      const sorted = categories.sort((a, b) => b.timeSpent - a.timeSpent);
+
+      let formatted = `📊 Category Breakdown (${dateRange.startDate} to ${dateRange.endDate})\n\n`;
+
+      const totalTime = categories.reduce((sum, cat) => sum + cat.timeSpent, 0);
+      const focusTime = categories.filter(c => c.focus).reduce((sum, c) => sum + c.timeSpent, 0);
+      const workTime = categories.filter(c => c.work).reduce((sum, c) => sum + c.timeSpent, 0);
+
+      sorted.forEach(cat => {
+        const hours = (cat.timeSpent / 3600).toFixed(1);
+        const pct = totalTime > 0 ? Math.round(cat.timeSpent / totalTime * 100) : 0;
+        const tags = [cat.focus ? '🎯' : '', cat.work ? '💼' : '', cat.idle ? '💤' : ''].filter(Boolean).join('');
+        formatted += `• ${cat.name}: ${hours}h (${pct}%) ${tags}\n`;
+      });
+
+      formatted += `\n📈 Totals:\n`;
+      formatted += `Total tracked: ${(totalTime / 3600).toFixed(1)}h\n`;
+      formatted += `Focus categories: ${(focusTime / 3600).toFixed(1)}h (${totalTime > 0 ? Math.round(focusTime / totalTime * 100) : 0}%)\n`;
+      formatted += `Work categories: ${(workTime / 3600).toFixed(1)}h (${totalTime > 0 ? Math.round(workTime / totalTime * 100) : 0}%)\n`;
+
+      return {
+        content: [{
+          type: 'text',
+          text: formatted
+        }]
+      };
+    } catch (error) {
+      logger.error('Failed to get category breakdown', { error: (error as Error).message, startDate, endDate });
+      throw error;
+    }
+  }
+);
+
+server.tool(
   'health_check',
   {
     description: 'Check the health status of the Rize MCP server'

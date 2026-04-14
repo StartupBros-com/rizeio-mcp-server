@@ -1,5 +1,5 @@
 import { GraphQLClient, gql } from 'graphql-request';
-import { RizeUser, RizeProject, RizeFocusSession, RizeProductivityMetrics, RizeAnalytics } from '../types/rize.js';
+import { RizeUser, RizeProject, RizeFocusSession, RizeProductivityMetrics, RizeAnalytics, RizeAppUsage, RizeCategoryBreakdown } from '../types/rize.js';
 import { AuthService } from './auth.js';
 import { CacheService } from './cache.js';
 // import { McpError } from '@modelcontextprotocol/sdk/types.js'; // Sostituire con errore custom se serve
@@ -231,6 +231,74 @@ export class RizeApiService {
         application: 'Unknown', // Non disponibile nell'API
         title: session.title,
         isActive: false // Non disponibile nell'API
+      }));
+    } catch (error) {
+      return [];
+    }
+  }
+
+  async getAppsAndWebsites(startTime: string, endTime: string): Promise<RizeAppUsage[]> {
+    try {
+      const query = gql`
+        query GetAppsAndWebsites($startTime: ISO8601DateTime!, $endTime: ISO8601DateTime!) {
+          appsAndWebsites(startTime: $startTime, endTime: $endTime) {
+            id
+            appName
+            title
+            timeSpent
+            source
+            type
+            urlHost
+          }
+        }
+      `;
+
+      const response: any = await this.client.request(query, {
+        startTime,
+        endTime
+      });
+
+      return (response.appsAndWebsites || []).map((app: any) => ({
+        id: app.id,
+        appName: app.appName,
+        title: app.title,
+        timeSpent: app.timeSpent,
+        source: app.source,
+        type: app.type,
+        urlHost: app.urlHost
+      }));
+    } catch (error) {
+      return [];
+    }
+  }
+
+  async getCategoryBreakdown(startTime: string, endTime: string): Promise<RizeCategoryBreakdown[]> {
+    try {
+      const query = gql`
+        query GetCategories($startTime: ISO8601DateTime!, $endTime: ISO8601DateTime!) {
+          categories(startTime: $startTime, endTime: $endTime) {
+            category {
+              name
+              idle
+              focus
+              work
+            }
+            timeSpent
+          }
+        }
+      `;
+
+      const response: any = await this.client.request(query, {
+        startTime,
+        endTime
+      });
+
+      return (response.categories || []).map((cat: any) => ({
+        name: cat.category.name,
+        timeSpent: cat.timeSpent,
+        idle: cat.category.idle,
+        focus: cat.category.focus,
+        work: cat.category.work
       }));
     } catch (error) {
       return [];

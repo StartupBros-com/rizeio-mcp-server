@@ -73,3 +73,21 @@ export interface RizeAnalytics {
     consistency: number;
   };
 }
+
+export interface RizeAppUsage {
+  id: string;
+  appName: string | null;
+  title: string;
+  timeSpent: number;
+  source: string;
+  type: string;
+  urlHost: string | null;
+}
+
+export interface RizeCategoryBreakdown {
+  name: string;
+  timeSpent: number;
+  idle: boolean;
+  focus: boolean;
+  work: boolean;
+}
