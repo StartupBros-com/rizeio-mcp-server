@@ -17,18 +17,23 @@ const ConfigSchema = z.object({
 
 export type Config = z.infer<typeof ConfigSchema>;
 
+function optionalInt(value: string | undefined): number | undefined {
+  return value ? parseInt(value) : undefined;
+}
+
 export function loadConfig(): Config {
+  const rateLimiting = process.env.RATE_LIMITING;
   const config = {
     apiKey: process.env.RIZE_API_KEY || '',
-    logLevel: process.env.LOG_LEVEL || 'info',
+    logLevel: process.env.LOG_LEVEL || undefined,
     cacheConfig: {
-      maxSize: parseInt(process.env.CACHE_MAX_SIZE || '1000'),
-      ttl: parseInt(process.env.CACHE_TTL || '300000')
+      maxSize: optionalInt(process.env.CACHE_MAX_SIZE),
+      ttl: optionalInt(process.env.CACHE_TTL)
     },
     rateLimiting: {
-      enabled: process.env.RATE_LIMITING !== 'false',
-      maxRequests: parseInt(process.env.RATE_LIMIT_MAX || '100'),
-      windowMs: parseInt(process.env.RATE_LIMIT_WINDOW || '60000')
+      enabled: rateLimiting ? rateLimiting !== 'false' : undefined,
+      maxRequests: optionalInt(process.env.RATE_LIMIT_MAX),
+      windowMs: optionalInt(process.env.RATE_LIMIT_WINDOW)
     }
   };
 
