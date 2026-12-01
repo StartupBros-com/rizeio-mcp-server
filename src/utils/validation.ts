@@ -15,8 +15,8 @@ export const DateRangeSchema = z.object({
 );
 
 export const PaginationSchema = z.object({
-  limit: z.number().min(1).max(100).default(50),
-  cursor: z.string().optional()
+  limit: z.number().min(1).max(100).default(50).describe('Maximum number of projects to return'),
+  cursor: z.string().optional().describe('Pagination cursor')
 });
 
 export const TimeframeSchema = z.enum(['day', 'week', 'month']);
