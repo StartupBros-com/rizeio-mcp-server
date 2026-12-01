@@ -137,10 +137,7 @@ server.tool(
 
 server.tool(
   'list_projects',
-  {
-    limit: z.number().min(1).max(100).default(50).describe('Maximum number of projects to return'),
-    cursor: z.string().optional().describe('Pagination cursor')
-  },
+  PaginationSchema.shape,
   async ({ limit, cursor }: { limit: number; cursor?: string }): Promise<any> => {
     try {
       const pagination = validateInput(PaginationSchema, { limit, cursor });
