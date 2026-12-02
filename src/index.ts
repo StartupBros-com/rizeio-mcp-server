@@ -236,20 +236,22 @@ server.tool(
   }
 );
 
-server.tool(
+server.registerTool(
   'health_check',
-  {
-    description: 'Check the health status of the Rize MCP server'
-  },
+  { description: 'Check whether Rize account information is available (may be cached)' },
   async (): Promise<any> => {
+    const reachability = '🔑 API Connection: Not independently verified';
     try {
-      await rizeApi.getCurrentUser();
+      const user = await rizeApi.getCurrentUser();
+      if (user == null) {
+        throw new Error('Rize returned no current user');
+      }
       return {
-        content: textContent(`✅ Rize MCP Server Health Check\n\n🟢 Status: Healthy\n📅 Timestamp: ${new Date().toISOString()}\n🔑 API Connection: OK\n📊 Version: ${SERVER_VERSION}`)
+        content: textContent(`✅ Rize MCP Server Health Check\n\n📅 Timestamp: ${new Date().toISOString()}\n👤 Rize account information: Available (may be cached)\n${reachability}\n📊 Version: ${SERVER_VERSION}`)
       };
     } catch (error) {
       return {
-        content: textContent(`❌ Rize MCP Server Health Check\n\n🔴 Status: Unhealthy\n📅 Timestamp: ${new Date().toISOString()}\n❌ API Connection: Failed\n📝 Error: ${(error as Error).message}`)
+        content: textContent(`❌ Rize MCP Server Health Check\n\n📅 Timestamp: ${new Date().toISOString()}\n👤 Rize account information: Unavailable\n${reachability}\n📝 Error: ${(error as Error).message}`)
       };
     }
   }

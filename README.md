@@ -49,7 +49,7 @@ A production-ready, enterprise-grade MCP server that seamlessly integrates Rize.
 | Tool | Purpose | Key Features |
 |------|---------|--------------|
 | `get_current_user` | User profile & preferences | Account validation, settings overview, usage statistics |
-| `health_check` | System status monitoring | API connectivity, service health, performance metrics |
+| `health_check` | Rize account information availability | Status, timestamp and reachability limitations |
 
 ## ⚙️ **Advanced Configuration**
 
@@ -210,16 +210,10 @@ src/
 - **Request Volume**: Track API usage patterns and quotas
 
 ### **Health Check System**
-```bash
-# Test server health
-npm run health-check
-
-# Response includes:
-# - API connectivity status
-# - Service health indicators  
-# - Performance metrics
-# - Version information
-```
+Call the `health_check` tool from your MCP client. It reports whether Rize
+account information is available, plus a timestamp and the server version on
+success. The check may use cached information and is not an independent test
+of live Rize API reachability.
 
 ### **Development Tools**
 ```bash
