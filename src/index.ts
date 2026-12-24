@@ -119,7 +119,7 @@ server.tool(
   'get_analytics_report',
   {
     timeframe: TimeframeSchema.describe('Time frame for analytics (day, week, month)'),
-    includeInsights: z.boolean().default(true).describe('Include AI-generated insights')
+    includeInsights: z.boolean().default(true).describe('Accepted for compatibility; insights are not generated.')
   },
   async ({ timeframe, includeInsights }: { timeframe: 'day' | 'week' | 'month'; includeInsights: boolean }): Promise<any> => {
     try {
