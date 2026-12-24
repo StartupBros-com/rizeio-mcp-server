@@ -3,6 +3,7 @@ import { GraphQLClient, gql } from 'graphql-request';
 import { RizeUser, RizeProject, RizeFocusSession, RizeProductivityMetrics, RizeAnalytics } from '../types/rize.js';
 import { AuthService } from './auth.js';
 import { CacheService } from './cache.js';
+import { RizeApiError } from '../utils/errors.js';
 // import { McpError } from '@modelcontextprotocol/sdk/types.js'; // Sostituire con errore custom se serve
 
 // Summary windows are calculated in the host's calendar, not UTC.
@@ -185,8 +186,8 @@ export class RizeApiService {
           contextSwitches: 0 // Non disponibile
         };
       });
-    } catch (error) {
-      return [];
+    } catch {
+      throw new RizeApiError('productivity data is unavailable');
     }
   }
 
@@ -244,60 +245,44 @@ export class RizeApiService {
     const cached = this.cache.get<RizeAnalytics>(cacheKey);
     if (cached) return cached;
 
-    try {
-      // Calcola le date basandosi sul timeframe
-      const now = new Date();
-      let startDate: string, endDate: string;
+    // Calcola le date basandosi sul timeframe
+    const now = new Date();
+    let startDate: string, endDate: string;
 
-      switch (timeframe) {
-        case 'day':
-          startDate = endDate = localDateKey(now);
-          break;
-        case 'week':
-          const weekStart = new Date(now);
-          weekStart.setDate(now.getDate() - now.getDay());
-          startDate = localDateKey(weekStart);
-          endDate = localDateKey(now);
-          break;
-        case 'month':
-          const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-          const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-          startDate = localDateKey(monthStart);
-          endDate = localDateKey(monthEnd);
-          break;
-      }
-
-      // Usa getSummaries per ottenere i dati (stessa API, meno duplicazioni)
-      const metrics = await this.getSummaries(startDate, endDate);
-
-      // Costruisci l'oggetto analytics
-      const analytics: RizeAnalytics = {
-        timeframe,
-        metrics,
-        insights: [], // Per ora vuoto, da implementare se disponibile
-        trends: {
-          focusTime: metrics.reduce((sum: number, m: RizeProductivityMetrics) => sum + m.totalFocusTime, 0),
-          productivityScore: metrics.length > 0 ? metrics.reduce((sum: number, m: RizeProductivityMetrics) => sum + m.productivityScore, 0) / metrics.length : 0,
-          consistency: 0 // Da calcolare se necessario
-        }
-      };
-
-      this.cache.set(cacheKey, analytics);
-      return analytics;
-    } catch (error) {
-      const analytics: RizeAnalytics = {
-        timeframe,
-        metrics: [],
-        insights: [],
-        trends: {
-          focusTime: 0,
-          productivityScore: 0,
-          consistency: 0
-        }
-      };
-
-      this.cache.set(cacheKey, analytics);
-      return analytics;
+    switch (timeframe) {
+      case 'day':
+        startDate = endDate = localDateKey(now);
+        break;
+      case 'week':
+        const weekStart = new Date(now);
+        weekStart.setDate(now.getDate() - now.getDay());
+        startDate = localDateKey(weekStart);
+        endDate = localDateKey(now);
+        break;
+      case 'month':
+        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+        const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+        startDate = localDateKey(monthStart);
+        endDate = localDateKey(monthEnd);
+        break;
     }
+
+    // Usa getSummaries per ottenere i dati (stessa API, meno duplicazioni)
+    const metrics = await this.getSummaries(startDate, endDate);
+
+    // Costruisci l'oggetto analytics
+    const analytics: RizeAnalytics = {
+      timeframe,
+      metrics,
+      insights: [], // Per ora vuoto, da implementare se disponibile
+      trends: {
+        focusTime: metrics.reduce((sum: number, m: RizeProductivityMetrics) => sum + m.totalFocusTime, 0),
+        productivityScore: metrics.length > 0 ? metrics.reduce((sum: number, m: RizeProductivityMetrics) => sum + m.productivityScore, 0) / metrics.length : 0,
+        consistency: 0 // Da calcolare se necessario
+      }
+    };
+
+    this.cache.set(cacheKey, analytics);
+    return analytics;
   }
 }
